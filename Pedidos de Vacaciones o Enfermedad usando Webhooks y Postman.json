@@ -1,0 +1,1651 @@
+{
+  "name": "Pedidos de Vacaciones o Enfermedad usando Webhooks y Postman",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"fullName\": {{ $json.data.fullName }},\n  \"email\": {{ $json.data.email }},\n  \"daysType\": {{ $json.data.daysType }},\n  \"daysFrom\":{{ $json.data.daysFrom }},\n  \"daysTo\": {{ $json.data.daysTo }},\n  \"commentaries\": {{ $json.data.commentaries }},\n  \"daysSolicited\": {{\n($json.data.daysTo.toDateTime()-$json.data.daysFrom.toDateTime())/(1000*60*60*24)\n}}\n}\n ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -2336,
+        1024
+      ],
+      "id": "bf61a6cf-cdfa-4c33-a78c-6a8600f3e296",
+      "name": "Estandarizar nombre de Campos"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "daysoff",
+          "mode": "list",
+          "cachedResultName": "daysoff"
+        },
+        "limit": 1,
+        "where": {
+          "values": [
+            {
+              "column": "email",
+              "value": "={{ $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -2112,
+        1024
+      ],
+      "id": "5d29c86f-3d0d-4fdc-af84-815db6ce4381",
+      "name": "Obtener datos de Empleado de DB",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "lBDURZnLYSb9FHhp",
+          "name": "Postgres - NeonTech - n8n devtalles"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b05f8d86-746d-4e82-a66f-8384014d50ea",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1872,
+        1024
+      ],
+      "id": "33ff3bbc-510c-45d6-9879-7cb0623640cb",
+      "name": "Verificar Empleado Exista en DB",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"rrhh\",\n  \"subject\": \"Pedido de Licencia de empleado no registrado\",\n  \"message\": \"El correo {{ $('Estandarizar nombre de Campos').item.json.email }} no pertenece a un empleado activo.<br>Ha solicitado {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias libre por {{ ($('Estandarizar nombre de Campos').item.json.daysType=='Vacaciones')?'vacaciones ': 'enfermedad' }}.<br><br>Desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.<br>Nombre completo del solicitante: {{ $('Estandarizar nombre de Campos').item.json.fullName }}.<br><br><br>Verificar por favor.\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1872,
+        1200
+      ],
+      "id": "0097cfb1-9f3a-4168-930a-55940a3c8ad8",
+      "name": "Formateo Error - Empleado no existe en db"
+    },
+    {
+      "parameters": {
+        "content": "# Verificaciones para Licencia x Vacaciones\n\n",
+        "height": 800,
+        "width": 1936,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1232,
+        224
+      ],
+      "typeVersion": 1,
+      "id": "fa078ccd-01b1-4dfb-b4f8-9b4e6ed4f8dd",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1b457434-e566-49e0-b2a1-e4c1d30e7bb0",
+              "leftValue": "={{$('Estandarizar nombre de Campos').item.json.daysFrom.toDateTime()}}",
+              "rightValue": "={{ DateTime.now().plus(7,\"days\") }}",
+              "operator": {
+                "type": "dateTime",
+                "operation": "after"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -864,
+        368
+      ],
+      "id": "84413446-b467-409b-b25d-9bdfdc4b553b",
+      "name": "Verificar 7 dias antes del pedido"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Pedido de dias de licencia x Vacaciones invalido\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}, Ud. ha solicitado {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias libre por Vacaciones.<br><br>Desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.<br>Verifique las fechas, ya que son incorrectas.<br><br><br>Saludos de RRHH\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1088,
+        592
+      ],
+      "id": "572fb072-b0ef-4a8c-87d8-d2b7d6efe83c",
+      "name": "Formateo Error - Las fechas no estan bien cargadas"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Pedido de licencia de Vacaciones sin preaviso de 7 dias\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}, Ud. ha solicitado {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias libre por Vacaciones.<br><br>Desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.<br>Verifique las fechas, ya que no existen 7 dias de preaviso.<br><br><br>Saludos de RRHH\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -864,
+        592
+      ],
+      "id": "14f34e40-9e35-420f-9071-3eda9ca244e7",
+      "name": "Formateo Error - No son 7 dias previos"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Dias insuficientes de {{ $('Estandarizar nombre de Campos').item.json.daysType }}\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}, Ud. ha solicitado {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias libre por {{( $('Estandarizar nombre de Campos').item.json.daysType=='Vacaciones')?'vacaciones ': 'enfermedad' }}.<br><br>Desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.<br>Verifique las fechas, ya que solo dispone de {{ $('Obtener datos de Empleado de DB').item.json.vacationdays }} dias de {{ $('Estandarizar nombre de Campos').item.json.daysType }}.<br><br><br>Saludos de RRHH\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -592,
+        592
+      ],
+      "id": "a9d05b58-891f-4881-aa5a-b0b3d44e10fa",
+      "name": "Formateo Error - Sin dias suficientes de Vacaciones"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "61680dc3-f024-48c6-8fc5-1fd46bda8561",
+              "leftValue": "={{ $json.body.Aprobacion }}",
+              "rightValue": "Aprobado",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        336
+      ],
+      "id": "3f2da934-a15b-46c6-b09c-5244c7d1ebc0",
+      "name": "Licencia aprobadas por RRHH?"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Rechazo de pedido de {{ $('Estandarizar nombre de Campos').item.json.daysType }}\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}.<br><br> Su pedido de {{ $('Estandarizar nombre de Campos').item.json.daysType }} desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }} fue rechazado.<br><br><b>Motivo</b>: {{ $json.body.message }}\"\n}\n\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        560
+      ],
+      "id": "83dc7134-49be-4256-8aad-57722e7aa9d6",
+      "name": "Formateo Error - Licencia Rechazada RRHH"
+    },
+    {
+      "parameters": {
+        "content": "# RRHH \n",
+        "height": 416,
+        "width": 704
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        -208
+      ],
+      "typeVersion": 1,
+      "id": "87614be9-14e9-430d-9bbf-47139096066a",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "daysoff",
+          "mode": "list",
+          "cachedResultName": "daysoff"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $('Estandarizar nombre de Campos').item.json.email }}",
+            "vacationdays": "={{$('Verificar Empleado Exista en DB').item.json.vacationdays -  $('Estandarizar nombre de Campos').item.json.daysSolicited }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "vacationdays",
+              "displayName": "vacationdays",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sick_days",
+              "displayName": "sick_days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1056,
+        320
+      ],
+      "id": "0a90167c-ded3-489e-a396-4864f73af78a",
+      "name": "Actualizar dias de licencias",
+      "retryOnFail": false,
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "lBDURZnLYSb9FHhp",
+          "name": "Postgres - NeonTech - n8n devtalles"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "# Actualizacion de DB\n",
+        "height": 800,
+        "width": 608,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        736,
+        224
+      ],
+      "typeVersion": 1,
+      "id": "fc29abd0-f9b0-45bc-aa91-6f3c1adc62ad",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Su pedido de {{ $('Estandarizar nombre de Campos').item.json.daysType }} ha resultado exitoso.\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}.<br><br> Su pedido de {{ $('Estandarizar nombre de Campos').item.json.daysType }} desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }} ha sido aceptado y confirmado.<br><br><b>Atte. RRHH\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1072,
+        560
+      ],
+      "id": "ad062ec5-5397-43d3-966b-89f8564bf2ed",
+      "name": "Formato Aviso - Licencia existosa"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ ($json.target=='rrhh')? \"atomdevs.ai@gmail.com\" : $('Estandarizar nombre de Campos').item.json.email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.message }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -288,
+        1184
+      ],
+      "id": "87fd58ff-6cd2-43bb-9c89-f1a99284af94",
+      "name": "Enviar mensaje a RRHH o Empleado",
+      "webhookId": "ef222a86-48c8-4077-b9c2-da7e54afc972",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "eYVAaVp2EFOi0Obq",
+          "name": "Gmail Acount - Oauth-localn8n-googlecloud"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "# Enviar Correo",
+        "height": 320,
+        "width": 448,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -448,
+        1120
+      ],
+      "typeVersion": 1,
+      "id": "648c9dcf-3cc0-4772-a3cc-b18978559c2d",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "# Verificaciones para Licencia x Enfermedad\n\n",
+        "height": 800,
+        "width": 1936,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1232,
+        1488
+      ],
+      "typeVersion": 1,
+      "id": "4c3aeebe-695b-48b2-855d-d966a5842f28",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0201aef4-66ca-49d8-957e-c5995e144a4d",
+              "leftValue": "={{ $('Estandarizar nombre de Campos').item.json.daysType }}",
+              "rightValue": "Vacaciones",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1616,
+        1008
+      ],
+      "id": "df92aac6-41f7-4645-80d3-b7312083ad9e",
+      "name": "Verificar si la licencia es por Vacaciones"
+    },
+    {
+      "parameters": {
+        "content": "# Lectura de la DB \n",
+        "height": 608,
+        "width": 496
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2160,
+        848
+      ],
+      "typeVersion": 1,
+      "id": "f296b63d-2f69-4bd3-b86f-e0b22ab72b8d",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ff64724c-0dba-4d0c-9fdf-f24f309e241b",
+              "leftValue": "={{ $('Estandarizar nombre de Campos').item.json.daysSolicited }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1104,
+        368
+      ],
+      "id": "8f84b567-e22a-44b0-85b3-987d22345a87",
+      "name": "Verificar si estan bien cargados las fechas"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d99b8646-c4ec-4cb3-abc1-b63a73942756",
+              "leftValue": "={{ $('Estandarizar nombre de Campos').item.json.daysSolicited }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1088,
+        1952
+      ],
+      "id": "1d3955b2-406d-4533-8aca-296d843732d5",
+      "name": "Verificar si estan bien cargados los datos"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Pedido de dias de licencia x enfermedad invalido\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}, Ud. ha solicitado {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias libre por Enfermedad.<br><br>Desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.<br>Verifique las fechas, ya que son incorrectas.<br><br><br>Saludos de RRHH\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1088,
+        1664
+      ],
+      "id": "080b2f72-b0a5-4952-9be4-f90ea88da564",
+      "name": "Formateo Error - Las fechas no estan bien cargadas1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "83dc3c48-60ee-4463-b794-17af41a70cd6",
+              "leftValue": "={{ DateTime.now().plus(7,'days') }}",
+              "rightValue": "={{ $('Estandarizar nombre de Campos').item.json.daysFrom.toDateTime() }}",
+              "operator": {
+                "type": "dateTime",
+                "operation": "before"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -816,
+        1952
+      ],
+      "id": "cbe871f2-a540-45aa-a307-49b896290a7b",
+      "name": "Verificar 7 dias antes del pedido1"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Pedido de licencia x Enfermedad sin preaviso de 7 dias\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}, Ud. ha solicitado {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias libre por Enfermedad.<br><br>Desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.<br>Verifique las fechas, ya que no existen 7 dias de preaviso.<br><br><br>Saludos de RRHH\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -816,
+        1664
+      ],
+      "id": "fc1de714-0cfb-46f3-8a50-4de38c5f5552",
+      "name": "Formateo Error - No son 7 dias previos1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8b43559b-29eb-465d-99ab-d9b47d664ee2",
+              "leftValue": "={{ $('Estandarizar nombre de Campos').item.json.daysSolicited }}",
+              "rightValue": "={{ $('Obtener datos de Empleado de DB').item.json.vacationdays }}",
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -608,
+        368
+      ],
+      "id": "72612447-fda4-4a7e-87ae-b8e770d966a1",
+      "name": "Verficiar si tiene los dias disponibles en DB para Vacaciones"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a43827e1-7ec5-42e9-a9cb-cb06f87d89ab",
+              "leftValue": "={{ $('Estandarizar nombre de Campos').item.json.daysSolicited }}",
+              "rightValue": "={{ $('Obtener datos de Empleado de DB').item.json.sick_days }}",
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -544,
+        1952
+      ],
+      "id": "e6724459-8eb0-48d0-91c3-fc0a487f85a7",
+      "name": "Verificar si tiene los dias disponibes en DB para enfermedad"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Dias insuficientes para Licencia x Enfermedad\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}, Ud. ha solicitado {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias libre por Enfermedad.<br><br>Desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.<br>Verifique las fechas, ya que solo dispone de {{ $('Obtener datos de Empleado de DB').item.json.sick_days }} dias de licencia x Enfermedad.<br><br><br>Saludos de RRHH\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -544,
+        1664
+      ],
+      "id": "f097c9a6-044b-4848-ba8f-8eb1d568afa8",
+      "name": "Formateo Error - Sin dias suficientes x Enfermedad"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=## Solicitud de {{ $('Estandarizar nombre de Campos').item.json.daysType }}.\n\nEmpleado: {{ $('Estandarizar nombre de Campos').item.json.fullName }}.\nEmail: {{ $('Estandarizar nombre de Campos').item.json.email }}.\n\nSolicita licencia por Vacaciones.\nFecha de Inicio: {{ $('Estandarizar nombre de Campos').item.json.daysFrom }}.\nFecha de Reincorporación: {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.\nCantidad de dias solicitados: {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} .\n\n## Aprueba o Rechaza\n[Formulario de Respuesta]({{ $execution.resumeUrl }})\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -80
+      ],
+      "id": "26b09016-cc5d-4772-9e7f-8e7ef6499bec",
+      "name": "Solicitar Licencia x Vacaciones a RRHH",
+      "webhookId": "1f229a0c-b5d2-45cb-8841-ab817e3bad92",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "m36CT6kEewXikOUI",
+          "name": "Discord Webhook account -- n8n-flow-boto"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=## Solicitud de Licencia x Enfermedad.\n\nEmpleado: {{ $('Estandarizar nombre de Campos').item.json.fullName }}.\nEmail: {{ $('Estandarizar nombre de Campos').item.json.email }}.\n\nSolicita licencia por Enfermedad.\nFecha de Inicio: {{ $('Estandarizar nombre de Campos').item.json.daysFrom }}.\nFecha de Reincorporación: {{ $('Estandarizar nombre de Campos').item.json.daysTo }}.\nCantidad de dias solicitados: {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} .\n\n## Aprueba o Rechaza\nSolicita licencia por Vacaciones.\n[Click Aca]({{ $execution.resumeUrl }})\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        256,
+        2400
+      ],
+      "id": "eeb3a088-d91a-4226-9677-5e9a166f35f4",
+      "name": "Solicitar licencia x Enfermedad a RRHH",
+      "webhookId": "0dcc8dc3-cee7-4498-b54c-e8816c551002",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "m36CT6kEewXikOUI",
+          "name": "Discord Webhook account -- n8n-flow-boto"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "incomingAuthentication": "headerAuth",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "resumeAmount": 2,
+        "resumeUnit": "days",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        464,
+        2400
+      ],
+      "id": "59f85e2e-53f5-4067-aa98-f72d2000df61",
+      "name": "Esperar respuesta de RRHH",
+      "webhookId": "0ff6055b-8a0e-4165-97ce-811a6205d98f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NOGY4d53NmwvF43p",
+          "name": "Header Autorizacion Local Licencia RRHH"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "61680dc3-f024-48c6-8fc5-1fd46bda8561",
+              "leftValue": "={{ $json.body.Aprobacion }}",
+              "rightValue": "Aprobado",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        1936
+      ],
+      "id": "84019210-40aa-47fe-a0a9-23eb302a4207",
+      "name": "Licencia aprobadas por RRHH?1"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Rechazo de pedido de {{ $('Estandarizar nombre de Campos').item.json.daysType }}\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}.<br><br> Su pedido de {{ $('Estandarizar nombre de Campos').item.json.daysType }} desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }} fue rechazado.<br><br><b>Motivo</b>: {{ $json.body.message}}\"\n}\n\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        1648
+      ],
+      "id": "7f9f6356-0d65-40bf-8410-e21e93ba34a5",
+      "name": "Formateo Error - Licencia Medica Rechazada RRHH1"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "4ea6dff0ad6fc3e75a11f7e170287451b9c12650e945a4a08e6544996e3e195e@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "RRHH-Vacaciones de Empleados"
+        },
+        "start": "={{ $('Estandarizar nombre de Campos').item.json.daysFrom }}",
+        "end": "={{ $('Estandarizar nombre de Campos').item.json.daysTo }}",
+        "additionalFields": {
+          "allday": "yes",
+          "description": "=Licencias de Vacaciones  de {{ $('Estandarizar nombre de Campos').item.json.fullName }}",
+          "summary": "Vacaciones "
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        848,
+        320
+      ],
+      "id": "d06e1c98-c6b7-4c0b-8b45-4136ddeb2960",
+      "name": "Crear Evento de Licencia x Vacacionesen Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "nOMk5CyQHY1hmLvA",
+          "name": "Google Calendar - Oauth-localn8n-googlecloud"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "576367b13a7809252724d65f2ca2a2ac9bdfcbcaa82fbe473f6efd68bd148793@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "RRHH-Enfermedad Empleados"
+        },
+        "start": "={{ $('Estandarizar nombre de Campos').item.json.daysFrom }}",
+        "end": "={{ $('Estandarizar nombre de Campos').item.json.daysTo }}",
+        "additionalFields": {
+          "summary": "=Licencias por enfermedad {{$('Estandarizar nombre de Campos').item.json.fullName   }} - Del {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} al {{ $('Estandarizar nombre de Campos').item.json.daysTo }} - {{ $('Estandarizar nombre de Campos').item.json.daysSolicited }} dias."
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        1920
+      ],
+      "id": "52925f57-4613-4a28-a11c-105e9450c12d",
+      "name": "Crear Evento de Licencia x Enfermedad en Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "nOMk5CyQHY1hmLvA",
+          "name": "Google Calendar - Oauth-localn8n-googlecloud"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "daysoff",
+          "mode": "list",
+          "cachedResultName": "daysoff"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Obtener datos de Empleado de DB').item.json.id }}",
+            "sick_days": "={{ $('Obtener datos de Empleado de DB').item.json.sick_days - $('Estandarizar nombre de Campos').item.json.daysSolicited }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "vacationdays",
+              "displayName": "vacationdays",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sick_days",
+              "displayName": "sick_days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1040,
+        1920
+      ],
+      "id": "1774564d-04f7-4774-8851-74ecffb01bbd",
+      "name": "Actualizar dias de Licencia x Enfermedad",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "lBDURZnLYSb9FHhp",
+          "name": "Postgres - NeonTech - n8n devtalles"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"target\": \"{{ $('Estandarizar nombre de Campos').item.json.email }}\",\n  \"subject\": \"Su pedido de Licencia x Enfermedad ha resultado exitoso.\",\n  \"message\": \"Estimado {{ $('Estandarizar nombre de Campos').item.json.fullName }}.<br><br> Su pedido de Licencia x Enfermedad desde el {{ $('Estandarizar nombre de Campos').item.json.daysFrom }} hasta el {{ $('Estandarizar nombre de Campos').item.json.daysTo }} ha sido aceptado y confirmado.<br><br><b>Atte. RRHH\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1024,
+        1648
+      ],
+      "id": "2eb87196-8cce-4f89-9af9-5e627ddc6362",
+      "name": "Formato Aviso - Licencia x enfermedad existosa1"
+    },
+    {
+      "parameters": {
+        "content": "# Actualizacion de DB\n",
+        "height": 800,
+        "width": 608,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        736,
+        1488
+      ],
+      "typeVersion": 1,
+      "id": "f68448a7-b862-4807-84db-284eafa49905",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "# RRHH \n",
+        "height": 416,
+        "width": 704
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        2304
+      ],
+      "typeVersion": 1,
+      "id": "38ccb032-b29c-4134-ab78-b103b208bfb5",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "=vacation/ask/form/001",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -3104,
+        1264
+      ],
+      "id": "79b6e29e-9097-4bf0-87be-4b5c72fe28aa",
+      "name": "Webhook -POST-Solicitar Vacaciones",
+      "webhookId": "b366e663-0e29-481c-b304-a635dbc59181",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YsJJiIoyuGMJfkN3",
+          "name": "Header Autorizacion local inicio de flujo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst src = $input.first().json.body\nconst errors = []\n\nconst getStr =  (v)=>(v?? '').toString().trim();\nconst isEmail=(v)=>/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$/.test(v);\nconst ISO_DATE_RE=/^\\d{4}-\\d{2}-\\d{2}$/;\nconst parseISODate = (s) => new Date(`${s}T00:00:00Z`); // avoid server TZ issues\n\n\n//Extrae u normaliza data de entrada\nconst fullName = getStr(src[\"Nombre Completo\"])\nconst email = getStr(src['Correo Electronico'].toLowerCase())\nconst daysFrom = getStr(src['Inicio de Licencia'])\nconst daysTo = getStr(src[\"Fecha de Retorno\"])\nconst commentaries = getStr(src[\"Comentarios\"])\nconst daysType = getStr(src[\"Tipo de Licencia\"])\n\n\n\n\n// Validaciones\nif (!daysType) errors.push('Se require un tipo de licencia.')\nelse if (daysType!==\"Vacaciones\"  && daysType!==\"Enfermedad\") errors.push('El tipo de licencia es incorrecto.')\n\nif (!fullName) errors.push('Nombre completo es requerido.')\nif (!email) errors.push('Correo Electronico es requerido')\n      else if(!isEmail(email)) errors.push('Correo Electronico valido es requerido')\n\nif(!daysFrom) errors.push('La fecha de inicio es requerida') \nelse if(!ISO_DATE_RE.test(daysFrom)) errors.push('La fecha de inicio debe estar en formato AAAA-MM-DD')\n\n\nif (!daysTo) errors.push('La fecha de Retorno es requerida') \nelse if(!ISO_DATE_RE.test(daysTo)) errors.push('La fecha de retorno debe estar en formato AAAA-MM-DD')\n\n\n// Date comparison (only if format is valid)\nif (ISO_DATE_RE.test(daysFrom) && ISO_DATE_RE.test(daysTo)) {\n  const startDate = parseISODate(daysFrom);\n  const endDate   = parseISODate(daysTo);\n\n  if (Number.isNaN(startDate.valueOf())) errors.push('Fecha de inicio no es válida.');\n  if (Number.isNaN(endDate.valueOf())) errors.push('Fecha de retorno no es válida.');\n\n  // Must be strictly before\n  if (!Number.isNaN(startDate.valueOf()) && !Number.isNaN(endDate.valueOf()) && !(startDate < endDate)) {\n    errors.push('La fecha de inicio debe ser ANTES que la fecha de retorno.');\n  }\n}\n\n\n// Optional comments\nif (commentaries && commentaries.length > 500) {\n  errors.push('Comentarios no debe superar 500 caracteres.');\n}\n\n\n  // Response for chaining with Webhook Response\nif (errors.length) {\n  return [\n    {\n      valid: false,\n      status: 400,\n      errors,\n    },\n  ];\n}\n\nreturn [\n  {\n    valid: true,\n    status: 200,\n    data: {\n      fullName,\n      email,\n      daysType,\n      daysFrom,\n      daysTo,\n      commentaries,\n    },\n  },\n];\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2896,
+        1264
+      ],
+      "id": "f2220cb7-6384-4373-b2d7-800edfd98215",
+      "name": "Validar datos del Webhook"
+    },
+    {
+      "parameters": {
+        "content": "# Validacion",
+        "height": 448,
+        "width": 464,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2848,
+        1072
+      ],
+      "typeVersion": 1,
+      "id": "173b820a-e582-4d55-bc1a-0e0b7b5274ba",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "22968cce-88e7-4e62-a923-43cd7133da23",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2720,
+        1264
+      ],
+      "id": "d9ab832a-12d2-4902-80a9-2c48af788b2c",
+      "name": "Las entradas son correctas?"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "incomingAuthentication": "headerAuth",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "resumeAmount": 2,
+        "resumeUnit": "days",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        384,
+        -80
+      ],
+      "id": "784bd953-d2c9-4559-b90a-a7a9d0de7b8b",
+      "name": "Esperar Respuesta de RRHH usando Webhook y postman",
+      "webhookId": "286f68f3-9fbe-4b54-9604-6b16936a8882",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NOGY4d53NmwvF43p",
+          "name": "Header Autorizacion Local Licencia RRHH"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": "={{ $('Validar datos del Webhook').item.json.status }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -2528,
+        1360
+      ],
+      "id": "3ef307e5-06fc-4437-a458-492320bd7743",
+      "name": "Responder Status 400 - Bad Request"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -2528,
+        1152
+      ],
+      "id": "600b853a-6f36-482f-a858-c079c349fbeb",
+      "name": "Responder Status 200 - Ok"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Estandarizar nombre de Campos": {
+      "main": [
+        [
+          {
+            "node": "Obtener datos de Empleado de DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener datos de Empleado de DB": {
+      "main": [
+        [
+          {
+            "node": "Verificar Empleado Exista en DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar Empleado Exista en DB": {
+      "main": [
+        [
+          {
+            "node": "Verificar si la licencia es por Vacaciones",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - Empleado no existe en db",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - Empleado no existe en db": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar 7 dias antes del pedido": {
+      "main": [
+        [
+          {
+            "node": "Verficiar si tiene los dias disponibles en DB para Vacaciones",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - No son 7 dias previos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - Las fechas no estan bien cargadas": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - No son 7 dias previos": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - Sin dias suficientes de Vacaciones": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Licencia aprobadas por RRHH?": {
+      "main": [
+        [
+          {
+            "node": "Crear Evento de Licencia x Vacacionesen Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - Licencia Rechazada RRHH",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - Licencia Rechazada RRHH": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar dias de licencias": {
+      "main": [
+        [
+          {
+            "node": "Formato Aviso - Licencia existosa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formato Aviso - Licencia existosa": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar si la licencia es por Vacaciones": {
+      "main": [
+        [
+          {
+            "node": "Verificar si estan bien cargados las fechas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verificar si estan bien cargados los datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar si estan bien cargados las fechas": {
+      "main": [
+        [
+          {
+            "node": "Verificar 7 dias antes del pedido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - Las fechas no estan bien cargadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar si estan bien cargados los datos": {
+      "main": [
+        [
+          {
+            "node": "Verificar 7 dias antes del pedido1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - Las fechas no estan bien cargadas1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - Las fechas no estan bien cargadas1": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar 7 dias antes del pedido1": {
+      "main": [
+        [
+          {
+            "node": "Verificar si tiene los dias disponibes en DB para enfermedad",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - No son 7 dias previos1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - No son 7 dias previos1": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verficiar si tiene los dias disponibles en DB para Vacaciones": {
+      "main": [
+        [
+          {
+            "node": "Solicitar Licencia x Vacaciones a RRHH",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - Sin dias suficientes de Vacaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar si tiene los dias disponibes en DB para enfermedad": {
+      "main": [
+        [
+          {
+            "node": "Solicitar licencia x Enfermedad a RRHH",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - Sin dias suficientes x Enfermedad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - Sin dias suficientes x Enfermedad": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solicitar Licencia x Vacaciones a RRHH": {
+      "main": [
+        [
+          {
+            "node": "Esperar Respuesta de RRHH usando Webhook y postman",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solicitar licencia x Enfermedad a RRHH": {
+      "main": [
+        [
+          {
+            "node": "Esperar respuesta de RRHH",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar respuesta de RRHH": {
+      "main": [
+        [
+          {
+            "node": "Licencia aprobadas por RRHH?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Licencia aprobadas por RRHH?1": {
+      "main": [
+        [
+          {
+            "node": "Crear Evento de Licencia x Enfermedad en Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formateo Error - Licencia Medica Rechazada RRHH1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formateo Error - Licencia Medica Rechazada RRHH1": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Evento de Licencia x Vacacionesen Calendar": {
+      "main": [
+        [
+          {
+            "node": "Actualizar dias de licencias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Evento de Licencia x Enfermedad en Calendar": {
+      "main": [
+        [
+          {
+            "node": "Actualizar dias de Licencia x Enfermedad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar dias de Licencia x Enfermedad": {
+      "main": [
+        [
+          {
+            "node": "Formato Aviso - Licencia x enfermedad existosa1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formato Aviso - Licencia x enfermedad existosa1": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a RRHH o Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook -POST-Solicitar Vacaciones": {
+      "main": [
+        [
+          {
+            "node": "Validar datos del Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar datos del Webhook": {
+      "main": [
+        [
+          {
+            "node": "Las entradas son correctas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Las entradas son correctas?": {
+      "main": [
+        [
+          {
+            "node": "Responder Status 200 - Ok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Status 400 - Bad Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar Respuesta de RRHH usando Webhook y postman": {
+      "main": [
+        [
+          {
+            "node": "Licencia aprobadas por RRHH?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder Status 200 - Ok": {
+      "main": [
+        [
+          {
+            "node": "Estandarizar nombre de Campos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "44b06fee-186e-4883-8a1a-3690c995204a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b6f1a472e38c6e814d2603bd3896f1c99f238bda337d6e4438a375834a62e99b"
+  },
+  "id": "O3IcnOzj2DYMn0bB",
+  "tags": [
+    {
+      "updatedAt": "2025-12-03T12:31:06.905Z",
+      "createdAt": "2025-12-03T12:31:06.905Z",
+      "id": "4KwTX4C0ItF5yRdX",
+      "name": "calendar"
+    },
+    {
+      "updatedAt": "2025-12-03T12:25:41.750Z",
+      "createdAt": "2025-12-03T12:25:41.750Z",
+      "id": "AbWgqp4uGYDdaeYe",
+      "name": "webhooks"
+    },
+    {
+      "updatedAt": "2025-12-03T12:25:47.255Z",
+      "createdAt": "2025-12-03T12:25:47.255Z",
+      "id": "EsiTwfivvqjeWQAz",
+      "name": "postgresql"
+    }
+  ]
+}

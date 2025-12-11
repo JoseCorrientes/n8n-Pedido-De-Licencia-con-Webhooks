@@ -1,4 +1,4 @@
-# Flujo de n8n para Pedido de Licencia a travez de endpoints, usando Webhooks. 
+# Flujo de n8n para Pedido de Licencia a traves de endpoints, usando Webhooks. 
 
 Este flujo n8n automatiza desde una entrada que es un webhook.
 Toma un pedido de un empleado que pide una licencia, ya sea por enfermedad o por Vacaciones para una fecha de inicio y una fecha de retorno determinadas.
